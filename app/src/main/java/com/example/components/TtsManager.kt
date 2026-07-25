@@ -7,7 +7,11 @@ import java.util.Locale
 
 class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
-    private var isInitialized = false
+    var isInitialized = false
+        private set
+
+    var currentSpeechRate: Float = 0.85f
+        private set
 
     init {
         tts = TextToSpeech(context, this)
@@ -17,21 +21,40 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale.KOREAN)
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                // Korean TTS language data missing or not supported on device
-                isInitialized = false
+                // Try fallback to Locale.KOREA
+                val fallbackResult = tts?.setLanguage(Locale.KOREA)
+                if (fallbackResult == TextToSpeech.LANG_MISSING_DATA || fallbackResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    isInitialized = false
+                } else {
+                    isInitialized = true
+                    tts?.setSpeechRate(currentSpeechRate)
+                }
             } else {
                 isInitialized = true
-                tts?.setSpeechRate(0.85f) // Slightly slower for language learners!
+                tts?.setSpeechRate(currentSpeechRate) // Slower pace by default for learners
             }
         }
     }
 
-    fun speakKorean(text: String) {
-        if (isInitialized && tts != null) {
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "KoreanWordId")
-        } else {
-            Toast.makeText(context, "🔊 Speaking Korean: $text", Toast.LENGTH_SHORT).show()
+    fun setSpeedRate(rate: Float) {
+        currentSpeechRate = rate
+        if (isInitialized) {
+            tts?.setSpeechRate(rate)
         }
+    }
+
+    fun speakKorean(text: String, speedRate: Float? = null) {
+        val rateToUse = speedRate ?: currentSpeechRate
+        if (isInitialized && tts != null) {
+            tts?.setSpeechRate(rateToUse)
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "KoreanWordId_${System.currentTimeMillis()}")
+        } else {
+            Toast.makeText(context, "🔊 Korean TTS: $text", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun stop() {
+        tts?.stop()
     }
 
     fun shutdown() {
@@ -39,3 +62,4 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
         tts?.shutdown()
     }
 }
+
